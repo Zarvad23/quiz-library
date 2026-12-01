@@ -842,6 +842,29 @@ select {
 .fields-editor {
   margin: 24px 0;
 }
+.field-order-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #d6ddd3;
+  border-radius: 8px;
+  background: #f1f5ed;
+}
+.field-order-option label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.field-order-option input {
+  margin: 0;
+}
+.field-order-note {
+  margin: 0 0 12px;
+}
 .field-editor {
   padding: 20px;
   margin: 16px 0;

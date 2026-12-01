@@ -22,10 +22,10 @@ function result_answers(array $questions, array $teams): Generator
                 $parts = array_column($answer["parts"] ?? [], null, "field_id");
                 foreach ($question["fields"] as $field) {
                     $part = $parts[$field["id"]] ?? [];
+                    $input = $part["input_field_id"] ?? $field["id"];
                     yield $base + [
                         "field" => $field["label"],
-                        "value" =>
-                            (string) ($answer["value"][$field["id"]] ?? ""),
+                        "value" => (string) ($answer["value"][$input] ?? ""),
                         "correct" => (bool) ($part["correct"] ?? false),
                         "similarity" => (float) ($part["similarity"] ?? 0),
                         "score" => (float) ($part["score"] ?? 0),

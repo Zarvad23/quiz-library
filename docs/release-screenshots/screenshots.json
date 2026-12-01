@@ -1,10 +1,10 @@
 [
   {
-    "file": "screenshot-01-excel-totals.png",
-    "caption": "Лист «Итоги» с баллами и статусом каждой команды"
+    "file": "screenshot-01-unordered-fields-editor.png",
+    "caption": "Переключатель порядка ответов и отдельные списки в конструкторе"
   },
   {
-    "file": "screenshot-02-excel-answers.png",
-    "caption": "Лист «Ответы» с отдельными баллами за поля, исходным текстом ответов и черновиками"
+    "file": "screenshot-02-unordered-fields-monitor.png",
+    "caption": "Детали в мониторе показывают, из какого поля взят каждый ответ"
   }
 ]

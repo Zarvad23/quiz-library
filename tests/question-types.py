@@ -48,6 +48,64 @@ rows=list(csv.reader(io.StringIO(h.call('export&run='+run)),delimiter=';'));asse
 c['resultsMode']='hide';c['questions']=[q];qid=h.call('save_quiz',{'content':c})['id'];run=h.call('activate',{'id':qid})['id']
 g=Client();g.token=g.call('join',{'name':'Одно слово'})['token'];g.call('answer',{'run':run,'question':'words','value':{'name':'арина'},'final':True});p=g.call('play');assert p['done'] and not p['feedback'] and 'parts' not in p['answers'][0] and 'score' not in p['answers'][0] and all('accepted' not in f for f in p['quiz']['questions'][0]['fields'])
 assert h.call('monitor')['teams'][0]['score']==1
+
+# Independent lists can also match answers entered in any order.
+flexible = {
+ 'id':'animals', 'type':'fields', 'text':'Назовите двух животных с иллюстрации.',
+ 'unorderedFields':True,
+ 'fields':[
+  {'id':'cat','label':'Животное 1','accepted':['Кошка','Кот','Сибирский'],'points':1},
+  {'id':'dog','label':'Животное 2','accepted':['Собака','Пёс','Питомец'],'points':2},
+ ],
+}
+overlap = {
+ **flexible, 'id':'overlap', 'text':'Укажите два названия.',
+ 'fields':[
+  {'id':'cat','label':'Животное 1','accepted':['Кошка','Питомец'],'points':2},
+  {'id':'dog','label':'Животное 2','accepted':['Питомец'],'points':1},
+ ],
+}
+modes = {'title':'Животные в любом порядке','questions':[flexible,overlap],'resultsMode':'show'}
+qid = h.call('save_quiz',{'content':modes})['id']
+saved = next(x['content'] for x in h.call('quizzes')['quizzes'] if x['id']==qid)
+assert saved['questions'][0]['unorderedFields']
+assert [f['accepted'] for f in saved['questions'][0]['fields']] == [f['accepted'] for f in flexible['fields']]
+run = h.call('activate',{'id':qid})['id']
+g = Client(); g.token = g.call('join',{'name':'Следопыты'})['token']
+other = Client(); other.token = other.call('join',{'name':'Знатоки'})['token']
+slide = g.call('play')['quiz']['questions'][0]
+assert slide['unorderedFields'] and all('accepted' not in f for f in slide['fields'])
+swapped = {'cat':'ПЁС!','dog':'Сибирский'}
+g.call('answer',{'run':run,'question':'animals','value':swapped,'final':False})
+draft = g.call('play')['answers'][0]; assert draft['value']==swapped and not draft['final'] and 'parts' not in draft
+g.call('answer',{'run':run,'question':'animals','value':swapped,'final':True})
+g.call('answer',{'run':run,'question':'overlap','value':{'cat':'Питомец','dog':'Кошка'},'final':True})
+other.call('answer',{'run':run,'question':'animals','value':{'cat':'кот','dog':'КОТ!'},'final':True})
+other.call('answer',{'run':run,'question':'overlap','value':{'cat':'питомец','dog':'Питомец!'},'final':True})
+p = g.call('play'); assert p['done'] and p['feedback']
+a = next(a for a in p['answers'] if a['question_id']=='animals')
+assert a['value']==swapped and a['correct'] and a['score']==3
+assert {f['field_id']:(f['input_field_id'],f['score']) for f in a['parts']} == {'cat':('dog',1),'dog':('cat',2)}
+teams = {t['name']:t for t in h.call('monitor')['teams']}
+assert teams['Следопыты']['score']==6 and teams['Знатоки']['score']==3
+assert all(sum(f['correct'] for f in a['parts'])==1 for a in teams['Знатоки']['answers'])
+rows = list(csv.reader(io.StringIO(h.call('export&run='+run)),delimiter=';'))
+exported = [(row[2],row[3],row[-2]) for row in rows if row[0]=='Следопыты' and row[2].startswith(flexible['text'])]
+assert exported == [(flexible['text']+' — Животное 1','Сибирский','1'),(flexible['text']+' — Животное 2','ПЁС!','2')]
+assert h.call('grade',{'run':run,'team':teams['Следопыты']['id'],'question':'animals','field':'dog','score':1.5})['ok']
+a = next(a for a in g.call('play')['answers'] if a['question_id']=='animals')
+assert a['score']==2.5 and next(f for f in a['parts'] if f['field_id']=='dog')['input_field_id']=='cat'
+
+# Disabling the setting restores positional grading in the next run.
+flexible['unorderedFields'] = False
+h.call('save_quiz',{'id':qid,'content':modes})
+assert h.call('monitor')['quiz']['questions'][0]['unorderedFields']
+run = h.call('activate',{'id':qid})['id']
+g = Client(); g.token = g.call('join',{'name':'Строгий порядок'})['token']
+g.call('answer',{'run':run,'question':'animals','value':swapped,'final':True})
+a = h.call('monitor')['teams'][0]['answers'][0]
+assert not a['correct'] and a['score']==0 and all('input_field_id' not in f for f in a['parts'])
+
 # New types obey the same host gate as other questions.
 c['paced']=True;c['questions']=[link,q];qid=h.call('save_quiz',{'content':c})['id'];run=h.call('activate',{'id':qid})['id'];g=Client();g.token=g.call('join',{'name':'Ждём материал'})['token']
 assert not g.call('play')['quiz']['questions'];g.call('answer',{'run':run,'question':'link','value':'','final':True},403)
@@ -59,4 +117,4 @@ def participate(i):
  start=time.monotonic();g=Client();g.token=g.call('join',{'name':f'Поля {i}'})['token'];g.call('answer',{'run':run,'question':'words','value':{'name':'арина','patronymic':'родионовна'},'final':True});assert g.call('play')['done'];return time.monotonic()-start
 with concurrent.futures.ThreadPoolExecutor(max_workers=40) as pool:timings=list(pool.map(participate,range(40)))
 m=h.call('monitor');assert len(m['teams'])==40 and all(t['score']==3 and len(t['answers'][0]['parts'])==2 for t in m['teams'])
-print(f'PASS: independent field grading, drafts/resume, partial/blank answers, exact normalization, similarity, manual per-field grades, secure hidden results, safe links, validation locations, CSV rows, paced gate, idempotency; 40 concurrent teams p95={sorted(timings)[37]:.3f}s')
+print(f'PASS: positional and unordered grading, swapped answers, duplicate handling, overlapping lists, drafts/resume, partial/blank answers, exact normalization, similarity, manual per-field grades, secure hidden results, safe links, validation locations, CSV rows, paced gate, idempotency; 40 concurrent teams p95={sorted(timings)[37]:.3f}s')

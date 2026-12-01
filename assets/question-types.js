@@ -30,7 +30,17 @@ function resourceEditorHTML(q) {
   return `<details class="resource-editor" ${q.type === "link" || q.resourceUrl ? "open" : ""}><summary>${q.type === "link" ? "Ссылка на материал" : "Добавить ссылку на материал"}</summary><label>Адрес ${q.type === "link" ? "" : "(необязательно)"}<input data-qfield="resourceUrl" type="url" maxlength="2048" value="${esc(q.resourceUrl || "")}" placeholder="https://…"></label><label>Текст кнопки<input data-qfield="resourceLabel" maxlength="100" value="${esc(q.resourceLabel || "Открыть материал")}"></label></details>`;
 }
 function fieldsEditorHTML(q) {
-  return `<section class="fields-editor"><h3>Вопросы и поля ответа ${help("Каждое поле проверяется отдельно. Баллы за верные ответы складываются. Допустимые ответы укажите с новой строки; регистр, пунктуация и Е/Ё не учитываются.")}</h3>${(q.fields || []).map((f, i) => `<div class="field-editor"><div class="section-title"><b>Поле ${i + 1}</b><button class="btn danger" data-fields-action="remove" data-index="${i}" ${(q.fields || []).length <= 2 ? "disabled" : ""}>Удалить</button></div><label>Вопрос или подпись<input data-field-index="${i}" data-part-field="label" maxlength="300" value="${esc(f.label)}" placeholder="Например: Имя героя"></label><div class="field-answer-settings"><label>Допустимые ответы<textarea data-field-index="${i}" data-part-field="accepted" rows="2">${esc(f.accepted.join("\n"))}</textarea></label><label>Баллы<input data-field-index="${i}" data-part-field="points" type="number" min="1" max="100" step="1" value="${f.points}"></label></div></div>`).join("")}${(q.fields || []).length < 12 ? '<button class="btn light" data-fields-action="add">+ Добавить поле</button>' : ""}<p class="muted">Всего за слайд: <b id="fields-total">${q.points}</b> б.</p></section>`;
+  const fields = q.fields || [];
+  return `<section class="fields-editor">
+    <h3>Вопросы и поля ответа ${help("Допустимые ответы укажите с новой строки. Регистр, пунктуация и Е/Ё не учитываются.")}</h3>
+    <div class="field-order-option">
+      <label><input type="checkbox" data-fields-order ${q.unorderedFields ? "checked" : ""}> Порядок ответов не важен</label>
+      ${help("Включите, если команда может записать ответы в любом порядке. Укажите по одному списку вариантов на каждый ожидаемый ответ. Когда переключатель выключен, каждое поле проверяется только по своему списку.")}
+    </div>
+    ${fields.map((f, i) => `<div class="field-editor"><div class="section-title"><b>Поле ${i + 1}</b><button class="btn danger" data-fields-action="remove" data-index="${i}" ${fields.length <= 2 ? "disabled" : ""}>Удалить</button></div><label>Вопрос или подпись<input data-field-index="${i}" data-part-field="label" maxlength="300" value="${esc(f.label)}" placeholder="Например: Имя героя"></label><div class="field-answer-settings"><label>Допустимые ответы<textarea data-field-index="${i}" data-part-field="accepted" rows="3">${esc(f.accepted.join("\n"))}</textarea></label><label>Баллы<input data-field-index="${i}" data-part-field="points" type="number" min="1" max="100" step="1" value="${f.points}"></label></div></div>`).join("")}
+    ${fields.length < 12 ? '<button class="btn light" data-fields-action="add">+ Добавить поле</button>' : ""}
+    <p class="muted">Всего за слайд: <b id="fields-total">${q.points}</b> б.</p>
+  </section>`;
 }
 function extraQuestionIssues(q) {
   const out = [],
@@ -69,7 +79,10 @@ function extraQuestionIssues(q) {
   return out;
 }
 function fieldsPlayHTML(q, value) {
-  return `<div class="field-answer-list">${q.fields.map((f, i) => `<label><span>${i + 1}. ${esc(f.label)} <small>${f.points} б.</small></span><input data-field-answer="${esc(f.id)}" name="field-${esc(f.id)}" maxlength="300" autocomplete="off" value="${esc(value?.[f.id] || "")}" placeholder="Введите ответ"></label>`).join("")}</div>`;
+  const note = q.unorderedFields
+    ? '<p class="muted field-order-note">Ответы можно вводить в любом порядке.</p>'
+    : "";
+  return `${note}<div class="field-answer-list">${q.fields.map((f, i) => `<label><span>${i + 1}. ${esc(f.label)} <small>${f.points} б.</small></span><input data-field-answer="${esc(f.id)}" name="field-${esc(f.id)}" maxlength="300" autocomplete="off" value="${esc(value?.[f.id] || "")}" placeholder="Введите ответ"></label>`).join("")}</div>`;
 }
 function fieldResult(a, id) {
   return (
@@ -79,6 +92,15 @@ function fieldResult(a, id) {
       similarity: 0,
     }
   );
+}
+function fieldAnswerHTML(q, a, part, id) {
+  const input = part.input_field_id ?? id;
+  const value = a.value?.[input] ?? "";
+  const index = q.fields.findIndex((f) => f.id === input);
+  const source = value && input !== id && index >= 0
+    ? ` <small class="muted">(из поля ${index + 1})</small>`
+    : "";
+  return esc(value || "—") + source;
 }
 function fieldsMonitorHTML(q, answer, teamId) {
   const values = q.fields.map((field) => answer.value?.[field.id] || "—");
@@ -106,7 +128,7 @@ function fieldsReviewHTML(q, a) {
   return `<div class="field-results">${q.fields
     .map((f) => {
       const p = fieldResult(a, f.id);
-      return `<section><h3 class="${p.correct ? "ok" : "bad"}">${p.correct ? "✓" : "×"} ${esc(f.label)} <small>${p.score}/${f.points} б.</small></h3><p>Ваш ответ: ${esc(a.value?.[f.id] || "—")}</p><p>Допустимые ответы: ${esc(f.accepted.join("; "))}</p><p>Совпадение: ${p.similarity}%</p></section>`;
+      return `<section><h3 class="${p.correct ? "ok" : "bad"}">${p.correct ? "✓" : "×"} ${esc(f.label)} <small>${p.score}/${f.points} б.</small></h3><p>Ваш ответ: ${fieldAnswerHTML(q, a, p, f.id)}</p><p>Допустимые ответы: ${esc(f.accepted.join("; "))}</p><p>Совпадение: ${p.similarity}%</p></section>`;
     })
     .join("")}${q.explanation ? `<p>${esc(q.explanation)}</p>` : ""}</div>`;
 }
@@ -115,7 +137,7 @@ function inspectFields(q, a, t) {
     `<div class="eyebrow">${esc(t.name)}</div><h2>${esc(questionLabel(q))}</h2><p>${a.final ? "Ответ отправлен" : "Черновик — может измениться"}</p><div class="field-results">${q.fields
       .map((f) => {
         const p = fieldResult(a, f.id);
-        return `<section><h3>${esc(f.label)}</h3><p><b>Ответ:</b> ${esc(a.value?.[f.id] || "—")}</p><p>Допустимые ответы: ${esc(f.accepted.join("; "))}</p><p>Совпадение: ${p.similarity}% · <span data-field-grade-result="${f.id}" class="${p.correct ? "ok" : "bad"}">${p.score}/${f.points} б.</span></p>${a.final ? `<form class="field-grade-form" data-team="${t.id}" data-question="${q.id}" data-field="${f.id}"><label>Баллы (максимум ${f.points})<input name="score" type="number" min="0" max="${f.points}" step="0.5" value="${p.score}" required></label><button class="btn primary" type="submit">Сохранить оценку поля</button><span class="field-grade-status" role="status"></span></form>` : ""}</section>`;
+        return `<section><h3>${esc(f.label)}</h3><p><b>Ответ:</b> ${fieldAnswerHTML(q, a, p, f.id)}</p><p>Допустимые ответы: ${esc(f.accepted.join("; "))}</p><p>Совпадение: ${p.similarity}% · <span data-field-grade-result="${f.id}" class="${p.correct ? "ok" : "bad"}">${p.score}/${f.points} б.</span></p>${a.final ? `<form class="field-grade-form" data-team="${t.id}" data-question="${q.id}" data-field="${f.id}"><label>Баллы (максимум ${f.points})<input name="score" type="number" min="0" max="${f.points}" step="0.5" value="${p.score}" required></label><button class="btn primary" type="submit">Сохранить оценку поля</button><span class="field-grade-status" role="status"></span></form>` : ""}</section>`;
       })
       .join("")}</div>`,
   );
@@ -123,6 +145,11 @@ function inspectFields(q, a, t) {
 if (!IS_PAGE_PREVIEW) {
   document.addEventListener("input", (e) => {
     const n = e.target;
+    if (n.matches("[data-fields-order]")) {
+      S.edit.content.questions[S.qi].unorderedFields = n.checked;
+      mark();
+      return;
+    }
     if (!n.dataset.partField) return;
     const q = S.edit.content.questions[S.qi],
       f = q.fields[Number(n.dataset.fieldIndex)];

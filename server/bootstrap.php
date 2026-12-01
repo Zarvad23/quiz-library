@@ -464,6 +464,8 @@ function validate_quiz(array $v): array
         $fields = $type === "fields" ? normalize_fields($q["fields"]) : [];
         $qs[] = [
             "fields" => $fields,
+            "unorderedFields" =>
+                $type === "fields" && ($q["unorderedFields"] ?? false) === true,
             "resourceUrl" => resource_url($q["resourceUrl"] ?? ""),
             "resourceLabel" => cleantext(
                 $q["resourceLabel"] ?? "Открыть материал",
@@ -814,20 +816,35 @@ function grade_fields(array $q, array $values): array
     $score = 0;
     $similarity = 0;
     $correct = true;
+    $unordered = $q["unorderedFields"] ?? false;
+    $matches = $unordered ? match_field_inputs($q["fields"], $values) : [];
+    $inputs = $unordered ? field_input_positions($q["fields"], $matches) : [];
     foreach ($q["fields"] as $f) {
-        $v = $values[$f["id"]] ?? "";
-        $g =
-            trim($v) === ""
-                ? ["correct" => false, "similarity" => 0, "score" => 0]
-                : grade(
-                    [
-                        "type" => "text",
-                        "accepted" => $f["accepted"],
-                        "points" => $f["points"],
-                    ],
-                    $v,
-                );
-        $parts[] = ["field_id" => $f["id"]] + $g;
+        $id = $f["id"];
+        $v = $values[$inputs[$id] ?? $id] ?? "";
+        if (isset($matches[$id])) {
+            $g = [
+                "correct" => true,
+                "similarity" => 100,
+                "score" => $f["points"],
+            ];
+        } elseif (trim($v) === "") {
+            $g = ["correct" => false, "similarity" => 0, "score" => 0];
+        } else {
+            $g = grade(
+                [
+                    "type" => "text",
+                    "accepted" => $f["accepted"],
+                    "points" => $f["points"],
+                ],
+                $v,
+            );
+            if ($unordered) {
+                $g["correct"] = false;
+                $g["score"] = 0;
+            }
+        }
+        $parts[] = ["field_id" => $id] + $g;
         $score += $g["score"];
         $similarity += $g["similarity"];
         $correct = $correct && $g["correct"];
@@ -839,6 +856,110 @@ function grade_fields(array $q, array $values): array
         "parts" => $parts,
     ];
 }
+
+function assign_field_input(
+    string $field,
+    array $choices,
+    array &$assigned,
+    array &$visited,
+): bool {
+    foreach ($choices[$field] as $input) {
+        if (!isset($visited[$input]) && !isset($assigned[$input])) {
+            $assigned[$input] = $field;
+            return true;
+        }
+    }
+    foreach ($choices[$field] as $input) {
+        if (isset($visited[$input])) {
+            continue;
+        }
+        $visited[$input] = true;
+        if (assign_field_input($assigned[$input], $choices, $assigned, $visited)) {
+            $assigned[$input] = $field;
+            return true;
+        }
+    }
+    return false;
+}
+
+function match_field_inputs(array $fields, array $values): array
+{
+    $answers = [];
+    $seen = [];
+    foreach ($fields as $field) {
+        $input = $field["id"];
+        $value = norm($values[$input] ?? "");
+        if ($value !== "" && !isset($seen[$value])) {
+            $answers[$input] = $value;
+            $seen[$value] = true;
+        }
+    }
+    $choices = [];
+    foreach ($fields as $field) {
+        $id = $field["id"];
+        $accepted = array_map("norm", $field["accepted"]);
+        $inputs = array_filter(
+            $answers,
+            fn($value) => in_array($value, $accepted, true),
+        );
+        $inputs = array_map("strval", array_keys($inputs));
+        // Prefer the original input when there is no need to move the answer.
+        $choices[$id] = in_array($id, $inputs, true)
+            ? array_merge([$id], array_diff($inputs, [$id]))
+            : $inputs;
+    }
+
+    // Keep higher-value answers when two lists overlap, and reassign existing
+    // matches when that allows another answer to count as well.
+    usort($fields, fn($a, $b) => $b["points"] <=> $a["points"]);
+    $assigned = [];
+    foreach ($fields as $field) {
+        $visited = [];
+        assign_field_input($field["id"], $choices, $assigned, $visited);
+    }
+    return array_map("strval", array_flip($assigned));
+}
+
+function field_input_positions(array $fields, array $positions): array
+{
+    // Keep every original input visible, including the ones that did not match.
+    $ids = array_column($fields, "id");
+    $remaining = array_fill_keys(array_diff($ids, $positions), true);
+    foreach ($ids as $id) {
+        if (!isset($positions[$id]) && isset($remaining[$id])) {
+            $positions[$id] = $id;
+            unset($remaining[$id]);
+        }
+    }
+    foreach ($ids as $id) {
+        if (!isset($positions[$id])) {
+            $input = array_key_first($remaining);
+            $positions[$id] = (string) $input;
+            unset($remaining[$input]);
+        }
+    }
+    return $positions;
+}
+
+function answer_field_positions(array $q, array $answer): array
+{
+    if (empty($q["unorderedFields"])) {
+        return $answer;
+    }
+    $fields = $q["fields"];
+    $positions = field_input_positions(
+        $fields,
+        match_field_inputs($fields, $answer["value"]),
+    );
+    foreach ($answer["parts"] as &$part) {
+        $id = $part["field_id"];
+        if (isset($positions[$id])) {
+            $part["input_field_id"] = $positions[$id];
+        }
+    }
+    return $answer;
+}
+
 function read_answer_parts(string $run, ?string $team = null): array
 {
     $s = db()->prepare(

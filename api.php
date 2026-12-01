@@ -357,6 +357,7 @@ try {
             $released = released_count($r, $q);
             $parts =
                 $done && $feedback ? read_answer_parts($r["id"], $t["id"]) : [];
+            $questionsById = $parts ? array_column($q["questions"], null, "id") : [];
             $safe = [];
             foreach ($answers as $a) {
                 $item = [
@@ -372,6 +373,10 @@ try {
                     ];
                     if (isset($parts[$t["id"]][$a["question_id"]])) {
                         $item["parts"] = $parts[$t["id"]][$a["question_id"]];
+                        $item = answer_field_positions(
+                            $questionsById[$a["question_id"]] ?? [],
+                            $item,
+                        );
                     }
                 }
                 $safe[] = $item;
@@ -584,12 +589,18 @@ try {
             $s = db()->prepare("SELECT * FROM answers WHERE run_id=?");
             $s->execute([$r["id"]]);
             $parts = read_answer_parts($r["id"]);
+            $q = json_decode($r["snapshot"], true);
+            $questionsById = array_column($q["questions"], null, "id");
             while ($answer = $s->fetch()) {
                 $teamRow = &$teams[$teamsById[$answer["team_id"]]];
                 $answer["value"] = json_decode($answer["value"], true);
                 if (isset($parts[$answer["team_id"]][$answer["question_id"]])) {
                     $answer["parts"] =
                         $parts[$answer["team_id"]][$answer["question_id"]];
+                    $answer = answer_field_positions(
+                        $questionsById[$answer["question_id"]] ?? [],
+                        $answer,
+                    );
                 }
                 $teamRow["answers"][] = $answer;
                 if ($answer["final"]) {
@@ -598,7 +609,6 @@ try {
                 unset($teamRow);
             }
 
-            $q = json_decode($r["snapshot"], true);
             $released = released_count($r, $q);
             db()->commit();
             if ($action === "export") {
