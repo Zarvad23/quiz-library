@@ -20,7 +20,10 @@ function monitorControls() {
       <label class="monitor-check"><input id="monitor-compact" type="checkbox" ${MonitorView.compact ? "checked" : ""}> Компактные строки</label>
       <label class="monitor-check"><input id="monitor-show-info" type="checkbox" ${S.monitorShowInfo ? "checked" : ""}> Информационные слайды и ссылки</label>
     </div></details>
-    <a id="monitor-export" class="btn light" href="#">Скачать CSV</a>
+    <div class="monitor-downloads" role="group" aria-label="Выгрузка результатов">
+      <a id="monitor-export" class="btn light" href="#" hidden>Скачать Excel</a>
+      <a id="monitor-export-csv" class="btn light" href="#" hidden title="Скачать результаты в CSV">CSV</a>
+    </div>
   </div>`;
 }
 
@@ -246,10 +249,16 @@ function updateMonitor(data) {
   $("#connection").textContent = data.run?.ended ? "Архив" : "Данные актуальны";
   $("#connection").classList.remove("bad");
   $("#monitor-empty").hidden = !!data.run;
-  $("#monitor-export").hidden = !data.run;
-  if (data.run)
-    $("#monitor-export").href =
-      "api.php?action=export&run=" + encodeURIComponent(data.run.id);
+  const excel = $("#monitor-export");
+  const csv = $("#monitor-export-csv");
+  excel.hidden = !data.run || data.excelExport === false;
+  csv.hidden = !data.run;
+  csv.textContent = excel.hidden ? "Скачать CSV" : "CSV";
+  if (data.run) {
+    const url = "api.php?action=export&run=" + encodeURIComponent(data.run.id);
+    excel.href = url + "&format=xlsx";
+    csv.href = url + "&format=csv";
+  }
   if ($("#run-filter") !== document.activeElement)
     updateMonitorMarkup($("#run-filter"), monitorSessions(data));
   if ($("#monitor-jump") !== document.activeElement || !sameRun)

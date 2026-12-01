@@ -538,25 +538,35 @@ try {
             out(["ok" => true]);
         case "monitor":
         case "export":
+            // Read a single snapshot of scores and answers, including manual grades.
+            db()->beginTransaction();
             $rid = $_GET["run"] ?? cfg("active_run");
             $s = db()->prepare("SELECT * FROM runs WHERE id=?");
             $s->execute([$rid]);
             $r = $s->fetch();
-            $history = db()
-                ->query(
-                    "SELECT id,started,ended,snapshot FROM runs ORDER BY started DESC LIMIT 50",
-                )
-                ->fetchAll();
-            $history = array_map(
-                fn($h) => [
-                    "id" => $h["id"],
-                    "started" => $h["started"],
-                    "ended" => $h["ended"],
-                    "title" => json_decode($h["snapshot"], true)["title"],
-                ],
-                $history,
-            );
+            if ($action === "export" && !$r) {
+                db()->commit();
+                fail("Сеанс не найден. Выберите игру в мониторе.", 404);
+            }
+            $history = [];
+            if ($action === "monitor") {
+                $history = db()
+                    ->query(
+                        "SELECT id,started,ended,snapshot FROM runs ORDER BY started DESC LIMIT 50",
+                    )
+                    ->fetchAll();
+                $history = array_map(
+                    fn($h) => [
+                        "id" => $h["id"],
+                        "started" => $h["started"],
+                        "ended" => $h["ended"],
+                        "title" => json_decode($h["snapshot"], true)["title"],
+                    ],
+                    $history,
+                );
+            }
             if (!$r) {
+                db()->commit();
                 out(["run" => null, "history" => $history, "teams" => []]);
             }
             $s = db()->prepare(
@@ -564,136 +574,42 @@ try {
             );
             $s->execute([$r["id"]]);
             $teams = $s->fetchAll();
+            $teamsById = array_flip(array_column($teams, "id"));
+            foreach ($teams as &$teamRow) {
+                $teamRow["answers"] = [];
+                $teamRow["score"] = 0;
+            }
+            unset($teamRow);
+
             $s = db()->prepare("SELECT * FROM answers WHERE run_id=?");
             $s->execute([$r["id"]]);
-            $answers = $s->fetchAll();
             $parts = read_answer_parts($r["id"]);
-            foreach ($teams as &$tm) {
-                $tm["answers"] = [];
-                $tm["score"] = 0;
-                foreach ($answers as $a) {
-                    if ($a["team_id"] === $tm["id"]) {
-                        $a["value"] = json_decode($a["value"], true);
-                        if (isset($parts[$tm["id"]][$a["question_id"]])) {
-                            $a["parts"] = $parts[$tm["id"]][$a["question_id"]];
-                        }
-                        $tm["answers"][] = $a;
-                        if ($a["final"]) {
-                            $tm["score"] += $a["score"];
-                        }
-                    }
+            while ($answer = $s->fetch()) {
+                $teamRow = &$teams[$teamsById[$answer["team_id"]]];
+                $answer["value"] = json_decode($answer["value"], true);
+                if (isset($parts[$answer["team_id"]][$answer["question_id"]])) {
+                    $answer["parts"] =
+                        $parts[$answer["team_id"]][$answer["question_id"]];
                 }
+                $teamRow["answers"][] = $answer;
+                if ($answer["final"]) {
+                    $teamRow["score"] += $answer["score"];
+                }
+                unset($teamRow);
             }
-            unset($tm);
+
             $q = json_decode($r["snapshot"], true);
+            $released = released_count($r, $q);
+            db()->commit();
             if ($action === "export") {
-                header("Content-Type: text/csv; charset=utf-8");
-                header(
-                    'Content-Disposition: attachment; filename="quiz-results.csv"',
-                );
-                $f = fopen("php://output", "w");
-                fwrite($f, "\xEF\xBB\xBF");
-                fputcsv(
-                    $f,
-                    [
-                        "Команда",
-                        "Баллы",
-                        "Вопрос",
-                        "Ответ",
-                        "Отправлен",
-                        "Верно",
-                        "Совпадение %",
-                        "Баллы за ответ",
-                        "Максимум за ответ",
-                    ],
-                    ";",
-                    '"',
-                    "",
-                );
-                foreach ($teams as $tm) {
-                    foreach ($tm["answers"] as $a) {
-                        $question = current(
-                            array_filter(
-                                $q["questions"],
-                                fn($x) => $x["id"] === $a["question_id"],
-                            ),
-                        );
-                        if (!$question || is_material_slide($question)) {
-                            continue;
-                        }
-                        $export = [];
-                        if ($question["type"] === "fields") {
-                            foreach ($question["fields"] as $field) {
-                                $part = current(
-                                    array_filter(
-                                        $a["parts"] ?? [],
-                                        fn($p) => $p["field_id"] ===
-                                            $field["id"],
-                                    ),
-                                );
-                                $export[] = [
-                                    $question["text"] . " — " . $field["label"],
-                                    $a["value"][$field["id"]] ?? "",
-                                    $part["correct"] ?? false,
-                                    $part["similarity"] ?? 0,
-                                    $part["score"] ?? 0,
-                                    $field["points"],
-                                ];
-                            }
-                        } else {
-                            $value = is_array($a["value"])
-                                ? implode(
-                                    ", ",
-                                    array_map(
-                                        fn($i) => $question["options"][$i] ??
-                                            "",
-                                        $a["value"],
-                                    ),
-                                )
-                                : (string) $a["value"];
-                            $export[] = [
-                                $question["text"],
-                                $value,
-                                (bool) $a["correct"],
-                                $a["similarity"],
-                                $a["score"],
-                                $question["points"],
-                            ];
-                        }
-                        foreach (
-                            $export
-                            as [
-                                $text,
-                                $value,
-                                $correct,
-                                $similarity,
-                                $score,
-                                $maximum,
-                            ]
-                        ) {
-                            $row = [
-                                $tm["name"],
-                                $tm["score"],
-                                $text,
-                                $value,
-                                $a["final"] ? "Да" : "Черновик",
-                                $correct ? "Да" : "Нет",
-                                $similarity,
-                                $a["final"] ? $score : 0,
-                                $maximum,
-                            ];
-                            $row = array_map(
-                                fn($v) => preg_match(
-                                    '/^[=+@\-\t\r]/u',
-                                    (string) $v,
-                                )
-                                    ? "'" . $v
-                                    : $v,
-                                $row,
-                            );
-                            fputcsv($f, $row, ";", '"', "");
-                        }
-                    }
+                require_once __DIR__ . "/server/results-export.php";
+                $format = $_GET["format"] ?? "csv";
+                if ($format === "xlsx") {
+                    export_results_xlsx($r, $q, $teams);
+                } elseif ($format === "csv") {
+                    export_results_csv($q, $teams);
+                } else {
+                    fail("Неизвестный формат выгрузки.", 400);
                 }
                 exit();
             }
@@ -703,11 +619,12 @@ try {
                     "ended" => $r["ended"],
                     "started" => $r["started"],
                     "paced" => (bool) ($q["paced"] ?? false),
-                    "released" => released_count($r, $q),
+                    "released" => $released,
                 ],
                 "quiz" => $q,
                 "teams" => $teams,
                 "history" => $history,
+                "excelExport" => class_exists(ZipArchive::class),
                 "now" => time(),
             ]);
         case "grade":

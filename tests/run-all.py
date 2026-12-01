@@ -13,7 +13,7 @@ try:
   try:urllib.request.urlopen(env['QUIZ_TEST_URL'],timeout=1).close();break
   except OSError:time.sleep(.1)
  else:raise RuntimeError('Disposable server did not start')
- for name in ['updater-http.py','update-gate.py','design.py','host-features.py','question-types.py']:
+ for name in ['updater-http.py','update-gate.py','design.py','host-features.py','question-types.py','excel-export.py']:
   subprocess.run(['python3',str(SRC/'tests'/name)],env=env,check=True)
  subprocess.run(['php','-r','require $argv[1]; putcfg("feedback", true);',str(root/'server/bootstrap.php')],check=True)
  subprocess.run(['python3',str(SRC/'tests/integration.py')],env=env,check=True)

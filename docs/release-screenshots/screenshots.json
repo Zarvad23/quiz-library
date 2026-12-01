@@ -1,10 +1,10 @@
 [
   {
-    "file": "screenshot-01-monitor-readable-full.png",
-    "caption": "Длинное название в одну строку и десять команд в полноэкранном режиме"
+    "file": "screenshot-01-excel-totals.png",
+    "caption": "Лист «Итоги» с баллами и статусом каждой команды"
   },
   {
-    "file": "screenshot-02-monitor-readable-normal.png",
-    "caption": "Крупнее текст ответов и кнопок, один номер в каждом столбце"
+    "file": "screenshot-02-excel-answers.png",
+    "caption": "Лист «Ответы» с отдельными баллами за поля, исходным текстом ответов и черновиками"
   }
 ]
