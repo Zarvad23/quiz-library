@@ -34,6 +34,7 @@
     };
     S.monitor = fixture;
     document.querySelector("#app").innerHTML = monitor(fixture);
+    updateMonitor(fixture);
     let table = document.querySelector(".table-scroll");
     table.scrollLeft = 600;
     table.scrollTop = 200;

@@ -13,6 +13,9 @@ header("Cache-Control: no-store");
 ) ?>"><link rel="stylesheet" href="assets/designer.css?v=<?= hash_file(
     "sha256",
     __DIR__ . "/assets/designer.css",
+) ?>"><link rel="stylesheet" href="assets/monitor.css?v=<?= hash_file(
+    "sha256",
+    __DIR__ . "/assets/monitor.css",
 ) ?>"></head><body><div id="app"><div class="loading">Загрузка…</div></div><div id="toast" role="status" aria-live="polite"></div><script src="assets/designer.js?v=<?= hash_file(
     "sha256",
     __DIR__ . "/assets/designer.js",
@@ -26,6 +29,10 @@ header("Cache-Control: no-store");
 <script src="assets/updates.js?v=<?= hash_file(
     "sha256",
     __DIR__ . "/assets/updates.js",
+) ?>" defer></script>
+<script src="assets/monitor.js?v=<?= hash_file(
+    "sha256",
+    __DIR__ . "/assets/monitor.js",
 ) ?>" defer></script>
 <script src="assets/app.js?v=<?= hash_file(
     "sha256",

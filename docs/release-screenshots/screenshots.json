@@ -1,10 +1,10 @@
 [
   {
-    "file": "screenshot-01-gallery.png",
-    "caption": "Скриншоты рядом с описанием обновления"
+    "file": "screenshot-01-monitor.png",
+    "caption": "Полноэкранный монитор с кнопкой показа следующего слайда"
   },
   {
-    "file": "screenshot-02-viewer.png",
-    "caption": "Просмотр снимка крупнее и переключение стрелками"
+    "file": "screenshot-02-monitor-normal.png",
+    "caption": "Обычный режим с боковым меню, поиском команд и переходом к слайду"
   }
 ]

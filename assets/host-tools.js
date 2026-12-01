@@ -216,14 +216,6 @@ async function focusQuizIssue(index) {
     node.focus({ preventScroll: true });
   }
 }
-function pacedControlsHTML(data) {
-  const { run, quiz } = data;
-  if (!run?.paced) return "";
-  const n = run.released || 0,
-    q = quiz.questions[n],
-    last = quiz.questions[n - 1];
-  return `<section class="paced-controls panel"><div><h3>Показ слайдов ведущим</h3><p>${n ? "Открыт слайд " + n + ": " + esc(questionLabel(last, n - 1)) : "Участники ожидают первый слайд"}</p></div>${q ? `<button class="btn primary" data-host-action="release-next" data-run="${esc(run.id)}" data-expected="${n}" ${run.ended ? "disabled" : ""}>Показать слайд ${n + 1}</button><span class="muted">${esc(questionLabel(q, n))}</span>` : '<span class="badge">Все слайды открыты</span>'}</section>`;
-}
 if (!IS_PAGE_PREVIEW) {
   document.addEventListener(
     "click",
@@ -254,14 +246,32 @@ if (!IS_PAGE_PREVIEW) {
             if (S.editorIssues?.length) await focusQuizIssue(0);
             else $("dialog")?.close();
             break;
-          case "release-next":
+          case "release-next": {
+            if (MonitorView.releasing) return;
+            const filter = S.runFilter;
+            MonitorView.releasing = true;
             b.disabled = true;
-            await api("release_next", {
-              run: b.dataset.run,
-              expected: Number(b.dataset.expected),
-            });
-            await refreshMonitor();
+            try {
+              const result = await api("release_next", {
+                run: b.dataset.run,
+                expected: Number(b.dataset.expected),
+              });
+              if (
+                S.runFilter === filter &&
+                S.monitor?.run?.id === b.dataset.run
+              ) {
+                S.monitor.run.released = Math.max(
+                  S.monitor.run.released,
+                  result.released,
+                );
+              }
+            } finally {
+              MonitorView.releasing = false;
+              if ($("#monitor-content")) updateMonitor(S.monitor);
+            }
+            await refreshMonitor(true);
             break;
+          }
         }
       } catch (err) {
         dialog(
@@ -283,25 +293,6 @@ if (!IS_PAGE_PREVIEW) {
       ) {
         S.edit.content[e.target.dataset.field] = e.target.value;
         mark();
-      }
-      if (e.target.id === "monitor-show-info") {
-        S.monitorShowInfo = e.target.checked;
-        localStorage.setItem(
-          "pereplet_monitor_info",
-          S.monitorShowInfo ? "1" : "0",
-        );
-        const content = $("#monitor-content"),
-          table = content?.querySelector(".table-scroll"),
-          left = table?.scrollLeft || 0,
-          top = table?.scrollTop || 0;
-        if (content && S.monitor) {
-          content.innerHTML = monitorHTML(S.monitor);
-          const next = content.querySelector(".table-scroll");
-          if (next) {
-            next.scrollLeft = left;
-            next.scrollTop = top;
-          }
-        }
       }
     },
     true,

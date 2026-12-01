@@ -187,18 +187,7 @@ if (!IS_PAGE_PREVIEW) {
             result.score + "/" + f.querySelector("input").max + " б.";
           resultNode.className = result.correct ? "ok" : "bad";
         }
-        const content = $("#monitor-content"),
-          table = content?.querySelector(".table-scroll"),
-          left = table?.scrollLeft || 0,
-          top = table?.scrollTop || 0;
-        if (content) {
-          content.innerHTML = monitorHTML(S.monitor);
-          const next = content.querySelector(".table-scroll");
-          if (next) {
-            next.scrollLeft = left;
-            next.scrollTop = top;
-          }
-        }
+        updateMonitor(S.monitor);
       } catch (err) {
         status.textContent = err.message;
       } finally {

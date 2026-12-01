@@ -117,7 +117,7 @@ function shell(content, nav = "library") {
     )
     .join(
       "",
-    )}</nav><div class="sidebar-bottom"><span class="avatar">В</span><div><b>Ведущий</b></div><button class="icon-btn" data-action="logout" title="Выйти">${icon("logout")}</button></div></aside><div class="workspace"><div class="topbar"><span>${esc(S.settings.venue || S.boot.settings.venue)}</span></div><main>${content}</main></div>`;
+    )}</nav><div class="sidebar-bottom"><span class="avatar">В</span><div><b>Ведущий</b></div><button class="icon-btn" data-action="logout" title="Выйти">${icon("logout")}</button></div></aside><div class="workspace${nav === "monitor" ? " monitor-workspace" : ""}"><div class="topbar"><span>${esc(S.settings.venue || S.boot.settings.venue)}</span></div><main>${content}</main></div>`;
 }
 function home() {
   return `<div class="public-page"><header>${brand()}<span class="venue-name">${esc(S.boot.settings.venue)}</span></header><main class="welcome"><h1>Викторины</h1><div class="role-grid"><button class="role-card" data-action="participant"><span class="role-icon">${icon("users")}</span><h2>Я участник</h2><span class="role-link">Присоединиться ${icon("arrow")}</span></button><button class="role-card host-role" data-action="host"><span class="role-icon">${icon("book")}</span><h2>Я ведущий</h2><span class="role-link">Войти ${icon("arrow")}</span></button></div></main></div>`;
@@ -313,81 +313,6 @@ function answerText(q, a) {
     ? a.value.map((i) => q.options[i]).join("; ")
     : a.value;
 }
-function monitorHTML(data) {
-  const { run, quiz, teams, history } = data;
-  const visibleQuestions = monitorQuestions(quiz),
-    answerIds = new Set(
-      (quiz?.questions || [])
-        .filter((q) => !isMaterialSlide(q))
-        .map((q) => q.id),
-    );
-  const finalCount = teams.reduce(
-    (n, t) =>
-      n +
-      t.answers.filter((a) => a.final && answerIds.has(a.question_id)).length,
-    0,
-  );
-  const finished = teams.filter(
-    (t) => t.answers.filter((a) => a.final).length === quiz?.questions.length,
-  ).length;
-  return `${title("", "Монитор игры", "", `<span id="connection" class="status"><i></i> Обновлено сейчас</span>${run ? `<a class="btn light" href="api.php?action=export&run=${run.id}">Скачать CSV</a>` : ""}`)}<div class="monitor-controls"><label>Сеанс игры<select id="run-filter"><option value="">Текущая игра</option>${history.map((h) => `<option value="${h.id}" ${S.runFilter === h.id ? "selected" : ""}>${esc(h.title)} · ${new Date(h.started * 1000).toLocaleString("ru-RU")}${h.ended ? " · завершена" : ""}</option>`).join("")}</select></label><label class="monitor-info-toggle"><input id="monitor-show-info" type="checkbox" ${S.monitorShowInfo ? "checked" : ""}>Информационные слайды и ссылки</label>${help("Монитор обновляется каждые 2 секунды. Черновики видны до отправки и не приносят баллы.")}</div>${
-    !run
-      ? '<div class="empty panel"><span>⌁</span><h2>Нет активной игры</h2><a href="#library" class="btn primary">К викторинам</a></div>'
-      : `${pacedControlsHTML(data)}<div class="monitor-title"><h2>${esc(quiz.title)}</h2><span class="badge ${run.ended ? "" : "live"}">${run.ended ? "Игра завершена" : "Игра в эфире"}</span></div><section class="stats monitor-stats"><div><span class="stat-icon">${icon("users")}</span><b>${teams.length}</b><span>команд в игре</span></div><div><span class="stat-icon">${icon("check")}</span><b>${finalCount}</b><span>отправленных ответов</span></div><div><span class="stat-icon">${icon("book")}</span><b>${finished}</b><span>команд на финише</span></div></section><div class="legend"><span class="ok">● Верно</span><span class="partial">● Частично</span><span class="bad">● Неверно</span><span class="draft">◌ Черновик</span><span>— Нет ответа</span>${help("Нажмите ответ, чтобы открыть подробности и изменить баллы. Для нескольких вариантов нужен полностью верный набор. Текст сравнивается без регистра, пробелов, пунктуации и различия Е/Ё.")}</div><div class="table-scroll panel"><table class="monitor-table"><thead><tr><th class="monitor-score-cell" scope="col">Баллы</th><th class="monitor-team-cell" scope="col">Команда</th>${visibleQuestions.map((q, i) => `<th title="${esc(questionLabel(q, q.ordinal - 1))}"><span>${isMaterialSlide(q) ? "Слайд" : "Вопрос"} ${String(q.ordinal).padStart(2, "0")}</span><small>${esc(q.text.slice(0, 42))}</small></th>`).join("")}</tr></thead><tbody>${
-          teams.length
-            ? [...teams]
-                .sort(
-                  (a, b) => b.score - a.score || a.name.localeCompare(b.name),
-                )
-                .map(
-                  (t) =>
-                    `<tr><td class="monitor-score-cell"><strong class="score">${t.score}</strong></td><th class="monitor-team-cell" scope="row"><b>${esc(t.name)}</b><small><i class="presence ${data.now - t.seen < 15 ? "online" : ""}"></i>${data.now - t.seen < 15 ? "На связи" : "Нет связи >15 с"} · ${t.answers.filter((a) => a.final).length}/${quiz.questions.length}</small></th>${visibleQuestions
-                      .map((q) => {
-                        const a = t.answers.find((a) => a.question_id === q.id);
-                        return `<td>${a && q.type === "fields" ? fieldsMonitorHTML(q, a, t.id) : a ? `<button class="answer-cell ${!a.final ? "draft" : isMaterialSlide(q) ? "neutral" : a.correct ? "ok" : "bad"}" data-action="inspect" data-team="${t.id}" data-question="${q.id}"><b>${!a.final ? "◌ " : isMaterialSlide(q) ? "→ " : a.correct ? "✓ " : "× "}${esc(isMaterialSlide(q) ? "Просмотрено" : answerText(q, a) || "—")}</b><small>${!a.final ? "Не отправлено" : q.type === "text" ? `Совпадение ${a.similarity}% · ${a.score}/${q.points} б.` : `${a.score}/${q.points} б.`}</small></button>` : '<span class="muted">—</span>'}</td>`;
-                      })
-                      .join("")}</tr>`,
-                )
-                .join("")
-            : `<tr><td colspan="${visibleQuestions.length + 2}"><div class="empty"><h3>Нет команд</h3></div></td></tr>`
-        }</tbody></table></div>`
-  }`;
-}
-function monitor(data) {
-  return shell(
-    `<div id="monitor-content">${monitorHTML(data)}</div>`,
-    "monitor",
-  );
-}
-async function refreshMonitor() {
-  if (document.hidden || $("dialog[open]")) return;
-  const version = pageVersion;
-  try {
-    const d = await api("monitor" + (S.runFilter ? "&run=" + S.runFilter : ""));
-    if (version !== pageVersion) return;
-    const sameRun = S.monitor?.run?.id === d.run?.id;
-    S.monitor = d;
-    const focus = $("#run-filter") === document.activeElement;
-    const content = $("#monitor-content");
-    if (!focus && content) {
-      // Read after the request: the host may have scrolled while it was in flight.
-      const table = content.querySelector(".table-scroll");
-      const left = sameRun ? table?.scrollLeft || 0 : 0;
-      const top = sameRun ? table?.scrollTop || 0 : 0;
-      content.innerHTML = monitorHTML(d);
-      const updatedTable = content.querySelector(".table-scroll");
-      if (updatedTable) {
-        updatedTable.scrollLeft = left;
-        updatedTable.scrollTop = top;
-      }
-    }
-  } catch (e) {
-    if ($("#connection")) {
-      $("#connection").textContent = "Нет обновления · переподключение…";
-      $("#connection").classList.add("bad");
-    }
-  }
-}
 function joinPage() {
   return `<div class="public-page"><header>${brand()}<span class="status"><i></i>${esc(S.boot.settings.venue)}</span></header><main class="auth-card"><h1>Создать команду</h1><p id="join-status">${S.boot.active ? "Сегодня играем в «" + esc(S.boot.active.title) + "»" : "Ожидание викторины"}</p><form id="join-form"><label>Название команды<input name="name" required minlength="2" maxlength="60" placeholder="Например, Книжные лисы" autocomplete="off"></label><button class="btn primary wide" type="submit">Создать команду ${icon("arrow")}</button></form><details class="restore"><summary>Уже участвовали? Восстановить команду</summary><form id="restore-form"><label>Код восстановления<input name="token" required minlength="48" maxlength="48" autocomplete="off"></label><button class="btn light" type="submit">Восстановить</button></form></details><a href="#home" class="text-link">← На главную</a></main></div>`;
 }
@@ -574,6 +499,10 @@ async function render() {
     if (version !== pageVersion) return;
     $("#app").innerHTML = html;
     if (route === "updates") updatesMount();
+    if (route === "monitor") {
+      updateMonitor(S.monitor);
+      syncMonitorFullscreen();
+    }
     if (route === "design") studioMount();
     else decoratePage(appearanceFor());
   } catch (e) {
@@ -1049,7 +978,7 @@ document.addEventListener("change", async (e) => {
     }
     if (t.id === "run-filter") {
       S.runFilter = t.value;
-      render();
+      await refreshMonitor(true);
     }
   } catch (err) {
     toast(err.message);
@@ -1130,7 +1059,7 @@ document.addEventListener("submit", async (e) => {
         score: Number(fd.get("score")),
       });
       $("dialog").close();
-      await refreshMonitor();
+      await refreshMonitor(true);
       toast("Оценка обновлена");
     }
   } catch (err) {
@@ -1199,6 +1128,8 @@ window.addEventListener("hashchange", (e) => {
     S.edit = null;
   }
   if (location.hash !== "#design") studioLeave();
+  if (location.hash !== "#monitor" && MonitorView.expanded)
+    leaveMonitorFullscreen();
   render();
   window.scrollTo(0, 0);
 });
