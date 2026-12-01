@@ -1,10 +1,10 @@
 [
   {
-    "file": "screenshot-01-monitor-summary.png",
-    "caption": "Девять команд на экране и компактные сводки по полям"
+    "file": "screenshot-01-monitor-readable-full.png",
+    "caption": "Длинное название в одну строку и десять команд в полноэкранном режиме"
   },
   {
-    "file": "screenshot-02-monitor-fields.png",
-    "caption": "Подробный просмотр ответа и оценка отдельных полей"
+    "file": "screenshot-02-monitor-readable-normal.png",
+    "caption": "Крупнее текст ответов и кнопок, один номер в каждом столбце"
   }
 ]

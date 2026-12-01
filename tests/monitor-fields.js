@@ -11,7 +11,7 @@
     {
       id: "region",
       type: "single",
-      text: "Где находится озеро Байкал?",
+      text: "Вопрос 1. Где находится озеро Байкал?",
       options: ["Сибирь", "Урал"],
       correct: [0],
       points: 1,
@@ -19,14 +19,14 @@
     {
       id: "rivers",
       type: "fields",
-      text: "Реки и озёра",
+      text: "Вопрос №2 — Реки и озёра",
       fields: fields.slice(0, 4),
       points: 4,
     },
     {
       id: "places",
       type: "fields",
-      text: "Географические объекты",
+      text: "Задание 3: Географические объекты",
       fields,
       points: 12,
     },
@@ -89,7 +89,11 @@
     run: { id: "geo-demo", paced: true, released: 3, started: 1, ended: null },
     now: 100,
     history: [],
-    quiz: { title: "География России", questions: slides },
+    quiz: {
+      title:
+        "ПРОЕКТ «ИНТЕЛЛЕКТУАЛЬНЫЕ ИГРЫ — КТО? ГДЕ? КОГДА? ГЕОГРАФИЯ РОССИИ»",
+      questions: slides,
+    },
     teams,
   };
   $("#app").innerHTML = monitor(fixture);
@@ -111,8 +115,28 @@
     "none";
   compact.checked = false;
   compact.dispatchEvent(new Event("change", { bubbles: true }));
+  const heading = $("#monitor-title");
+  const oneLineTitle =
+    innerWidth < 1000 ||
+    heading.getBoundingClientRect().height <=
+      parseFloat(getComputedStyle(heading).lineHeight) + 1;
+  const questionText = $("[data-monitor-column='region'] small").textContent;
+  const cleanLabels =
+    questionText === "Где находится озеро Байкал?" &&
+    $("#monitor-jump").options[2].textContent === "2. Реки и озёра" &&
+    monitorQuestionText({ text: "Вопрос 1 класса" }) === "Вопрос 1 класса" &&
+    slides[0].text === "Вопрос 1. Где находится озеро Байкал?";
+  const readableText =
+    parseFloat(
+      getComputedStyle(row.querySelector(".monitor-team-cell b")).fontSize,
+    ) >= 15 &&
+    parseFloat(getComputedStyle(cell.querySelector("b")).fontSize) >= 15;
   window.monitorFieldsTest = {
     passed:
+      cleanLabels &&
+      oneLineTitle &&
+      heading.title === fixture.quiz.title &&
+      readableText &&
       similarHeight &&
       heights.every((height) => height < 100) &&
       completeDetails &&
@@ -120,6 +144,9 @@
       cell.textContent.includes("9/12 верно") &&
       cell.textContent.includes("9/12 б.") &&
       rows[9].textContent.includes("Черновик"),
+    cleanLabels,
+    oneLineTitle,
+    readableText,
     heights,
     similarHeight,
     completeDetails,

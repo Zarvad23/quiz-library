@@ -14,7 +14,7 @@ function monitorControls() {
   return `<div class="monitor-toolbar">
     <label>Сеанс<select id="run-filter">${monitorSessions(S.monitor)}</select></label>
     <label>Команда<input id="monitor-search" type="search" value="${esc(MonitorView.query)}" placeholder="Поиск по названию"></label>
-    <label>Перейти к слайду<select id="monitor-jump">${monitorSlideOptions(S.monitor)}</select></label>
+    <label>Слайд<select id="monitor-jump">${monitorSlideOptions(S.monitor)}</select></label>
     <details class="monitor-view-options"><summary class="btn light">Вид таблицы</summary><div class="panel">
       <label>Порядок команд<select id="monitor-sort"><option value="score" ${MonitorView.sort === "score" ? "selected" : ""}>По баллам</option><option value="name" ${MonitorView.sort === "name" ? "selected" : ""}>По названию</option></select></label>
       <label class="monitor-check"><input id="monitor-compact" type="checkbox" ${MonitorView.compact ? "checked" : ""}> Компактные строки</label>
@@ -36,13 +36,22 @@ function monitorSessions(data) {
   );
 }
 
+function monitorQuestionText(question) {
+  const title = questionLabel(question);
+  // Remove only a leading numbered heading followed by a separator and text.
+  return title.replace(
+    /^(?:вопрос|задание|слайд)\s+(?:№\s*)?\d+\s*[.:)–—-]\s*(?=\S)/iu,
+    "",
+  );
+}
+
 function monitorSlideOptions(data) {
   return (
     '<option value="">Выбрать слайд</option>' +
     monitorQuestions(data.quiz)
       .map(
         (q) =>
-          `<option value="${esc(q.id)}">${q.ordinal}. ${esc(questionLabel(q).slice(0, 100))}</option>`,
+          `<option value="${esc(q.id)}">${q.ordinal}. ${esc(monitorQuestionText(q).slice(0, 100))}</option>`,
       )
       .join("")
   );
@@ -129,7 +138,7 @@ function monitorTable(data, questions) {
   ${
     questions
       .map((q) => {
-        const label = questionLabel(q);
+        const label = monitorQuestionText(q);
         const locked =
           data.run.paced && !data.run.ended && q.ordinal > data.run.released;
         return `<th scope="col" data-monitor-column="${esc(q.id)}" title="${esc(label)}"><span>${isMaterialSlide(q) ? "Слайд" : "Вопрос"} ${q.ordinal}${locked ? " · закрыт" : ""}</span><small>${esc(label)}</small></th>`;
@@ -223,7 +232,12 @@ function updateMonitor(data) {
   const sameRun = content.dataset.run === (data.run?.id || "");
   content.dataset.run = data.run?.id || "";
   S.monitor = data;
-  $("#monitor-title").textContent = data.quiz?.title || "Монитор игры";
+  const title = $("#monitor-title");
+  const name = data.quiz?.title || "Монитор игры";
+  if (title.textContent !== name) {
+    title.textContent = name;
+    title.title = name;
+  }
   $("#monitor-session-status").textContent = data.run?.ended
     ? "Игра завершена"
     : data.run
