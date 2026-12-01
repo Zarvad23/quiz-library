@@ -268,8 +268,7 @@
 }
 
 .monitor-board .monitor-table thead small,
-.monitor-board .answer-cell b,
-.monitor-board .field-monitor-row > span {
+.monitor-board .answer-cell b {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -287,6 +286,26 @@
 .monitor-board .answer-cell small {
   color: inherit;
   opacity: 1;
+}
+
+/* Keep the row height independent of how many fields a question has. */
+.monitor-field-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.monitor-board .monitor-field-summary small {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.monitor-board .answer-cell .monitor-field-preview {
+  white-space: nowrap;
+}
+.monitor-compact .answer-cell .monitor-field-preview {
+  display: none;
 }
 
 .monitor-board .answer-cell.ok {
@@ -317,12 +336,8 @@
 .monitor-board.monitor-compact .monitor-table :is(td, th) {
   padding-block: 5px;
 }
-.monitor-compact .answer-cell b,
-.monitor-compact .field-monitor-row > span {
+.monitor-compact .answer-cell b {
   -webkit-line-clamp: 1;
-}
-.monitor-compact .field-monitor-row {
-  padding-block: 3px;
 }
 
 @media (max-width: 800px) {

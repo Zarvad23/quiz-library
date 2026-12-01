@@ -905,20 +905,6 @@ select {
   font-size: 14px;
   font-weight: 500;
 }
-.field-monitor-row {
-  display: block;
-  padding: 8px 0;
-  border-bottom: 1px solid currentColor;
-  border-bottom-color: #d4ddd1;
-}
-.field-monitor-row > span {
-  display: block;
-  overflow-wrap: anywhere;
-  margin: 4px 0;
-}
-.fields-cell {
-  min-width: 210px;
-}
 .partial {
   color: #855509;
 }

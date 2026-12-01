@@ -80,15 +80,27 @@ function fieldResult(a, id) {
     }
   );
 }
-function fieldsMonitorHTML(q, a, team) {
-  return `<button class="answer-cell fields-cell ${!a.final ? "draft" : a.correct ? "ok" : a.score > 0 ? "partial" : "bad"}" data-action="inspect" data-team="${team}" data-question="${q.id}">${q.fields
-    .map((f) => {
-      const p = fieldResult(a, f.id);
-      return `<span class="field-monitor-row"><b>${!a.final ? "◌" : p.correct ? "✓" : "×"} ${esc(f.label)}</b><span>${esc(a.value?.[f.id] || "—")}</span><small>${a.final ? `${p.score}/${f.points} б.` : "Черновик"}</small></span>`;
-    })
-    .join(
-      "",
-    )}<small>${a.final ? `Всего: ${a.score}/${q.points} б.` : "Не отправлено"}</small></button>`;
+function fieldsMonitorHTML(q, answer, teamId) {
+  const values = q.fields.map((field) => answer.value?.[field.id] || "—");
+  const correct = answer.final
+    ? q.fields.filter((field) => fieldResult(answer, field.id).correct).length
+    : 0;
+  const state = !answer.final
+    ? "draft"
+    : answer.correct
+      ? "ok"
+      : answer.score > 0
+        ? "partial"
+        : "bad";
+  const mark = { draft: "◌", ok: "✓", partial: "◐", bad: "×" }[state];
+  const result = answer.final
+    ? `${correct}/${q.fields.length} верно`
+    : "Черновик";
+  const points = answer.final ? `${answer.score}/${q.points} б.` : "";
+  return `<button class="answer-cell fields-cell ${state}" data-action="inspect" data-team="${esc(teamId)}" data-question="${esc(q.id)}">
+    <span class="monitor-field-summary"><b><span aria-hidden="true">${mark}</span> ${result}</b>${points ? `<small>${esc(points)}</small>` : ""}</span>
+    <small class="monitor-field-preview">${esc(values.join(" · "))}</small>
+  </button>`;
 }
 function fieldsReviewHTML(q, a) {
   return `<div class="field-results">${q.fields
